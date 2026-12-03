@@ -5,6 +5,8 @@ filename = "/scratch/eschnett/voltage_chime.h5"
 
 T = Float64
 
+# CHIME samples at 800 MS/s in the second Nyquist zone. We simulate the sky frequencies at twice
+# that rate and let `fengine` conjugate the channels (`nyquist_zone = 2`).
 adc_frequency = 1.6e+9     # [Hz]
 pfb_nsamples = 4096
 
@@ -60,6 +62,6 @@ pfb = PFB(4, pfb_nsamples, frequency_channels)
 buffersize = 16384
 ntimes = 25 * buffersize        # approx 1 sec
 
-fengine(filename, noise, sources, frb_sources, dishgrid, dishes, adc, pfb, ntimes, buffersize; input_reorder, freq_ids=freq_ids_CHIME)
+fengine(filename, noise, sources, frb_sources, dishgrid, dishes, adc, pfb, ntimes, buffersize; input_reorder, freq_ids=freq_ids_CHIME, nyquist_zone=2)
 
 # time h5repack --layout='voltage:CHUNK=4096x1x2x1024' --filter='voltage:GZIP=9' voltage_chime.h5 voltage_chime_compressed.h5
