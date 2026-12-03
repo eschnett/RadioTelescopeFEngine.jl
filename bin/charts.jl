@@ -41,8 +41,11 @@ for y in 0:7, x in 0:7
     push!(dishes, Dish(x, y))
 end
 
+# All CHARTS channels
+frequency_channels = collect(1000:1671) # 300 MHz ... 501.3 MHz
+
 adc = ADC{T}(0, inv(adc_frequency))
-pfb = PFB(4, pfb_nsamples, collect(1000:1671)) # 300 MHz ... 501.3 MHz
+pfb = PFB(4, pfb_nsamples, frequency_channels)
 
 buffersize = 16384
 ntimes = 20 * buffersize        # approx 1 sec

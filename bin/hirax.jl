@@ -35,8 +35,11 @@ for y in 0:15, x in 0:15
     push!(dishes, Dish(x, y))
 end
 
+# All HIRAX channels
+frequency_channels = collect(1025:2048) # 400 MHz ... 800 MHz
+
 adc = ADC{T}(0, inv(adc_frequency))
-pfb = PFB(4, pfb_nsamples, collect(1025:2048)) # 400 MHz ... 800 MHz
+pfb = PFB(4, pfb_nsamples, frequency_channels)
 
 buffersize = 16384
 ntimes = 25 * buffersize        # approx 1 sec
