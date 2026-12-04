@@ -41,8 +41,13 @@ for y in 0:9, x in 0:6
     end
 end
 
+# All CHORD channels
+frequency_channels = collect(1536:7679) # 300 MHz ... 1500 MHz
+# Pathfinder channels for a single X-engine node
+frequency_channels = frequency_channels[begin:16:end]
+
 adc = ADC{T}(0, inv(adc_frequency))
-pfb = PFB(4, pfb_nsamples, collect(1536:7679)) # 300 MHz ... 1500 MHz
+pfb = PFB(4, pfb_nsamples, frequency_channels)
 
 buffersize = 8192
 ntimes = 25 * buffersize        # approx 1 sec

@@ -87,15 +87,15 @@ end
     Fsource = R.noise_source_spectrum!(R.FFrame{T}(Array{Complex{T}}(undef, nfreqs, ntimes)), ws, pfb, adcframe, source, 1)
     @test power(Fsource) / power(Fnoise) ≈ snr rtol = 0.05
 
-    # The per-channel phase reproduces an exact delay of `k` samples. The
-    # dish at `ix = 1` sees the source with `τ = dx / c = k Δt`.
+    # The per-channel phase reproduces an exact shift of `k` samples. The
+    # dish at `ix = 1`, towards the source, receives it earlier, `τ = -dx / c = -k Δt`.
     for k in [1, 3]
         c = 299792458.0         # [m/s]
         dishgrid = DishGrid{T}(k / fadc * c, 1.0)
         source = NoiseSource{T}((1, 1), π / 2, 0)
         s = randn(T, nsamples + k)
-        spectrum = R.channelize!(R.FFrame{T}(Array{Complex{T}}(undef, nfreqs, ntimes)), ws, pfb, R.ADCFrame{T}(s[(k + 1):end]))
-        exact = R.channelize!(R.FFrame{T}(Array{Complex{T}}(undef, nfreqs, ntimes)), ws, pfb, R.ADCFrame{T}(s[1:nsamples]))
+        spectrum = R.channelize!(R.FFrame{T}(Array{Complex{T}}(undef, nfreqs, ntimes)), ws, pfb, R.ADCFrame{T}(s[1:nsamples]))
+        exact = R.channelize!(R.FFrame{T}(Array{Complex{T}}(undef, nfreqs, ntimes)), ws, pfb, R.ADCFrame{T}(s[(k + 1):end]))
         # Dish 0 has no delay
         F0 = R.add_noise_source!(R.FFrame{T}(zeros(Complex{T}, nfreqs, ntimes)), spectrum, dishgrid, Dish(0, 0), source, adc, pfb)
         @test F0.data ≈ spectrum.data
@@ -106,6 +106,35 @@ end
         corr0 = sum(exact.data .* conj.(spectrum.data)) / sqrt(sum(abs2, exact.data) * sum(abs2, spectrum.data))
         @test real(corr0) < 0.9
     end
+end
+
+@testset "an even Nyquist zone conjugates the channels T=$T" for T in [Float32, Float64]
+    # A tone at sky frequency f in (fs/2, fs), sampled at fs (second zone), lands in channel
+    # n2 - m with the conjugate of the coefficient that sampling at 2 fs (first zone, as the
+    # simulation does) gives in channel m. The two PFBs differ only in their sample rate.
+    fadc, n, adc, pfb = small_setup(T)
+    ntaps = pfb.ntaps
+    Δf = fadc / n
+    n2 = n ÷ 2
+    adc2 = ADC{T}(adc.t₀, 2 * adc.Δt)
+    channels = collect(70:90)
+    pfb1 = PFB(ntaps, n, channels)
+    pfb2 = PFB(ntaps, n2, n2 .- channels)
+    dishgrid = DishGrid{T}(6.3, 8.5)
+    dish = Dish(3, 2)
+    source = MonochromaticSource{T}(80.37 * Δf, (1.0, 0.0), 0.1, -0.05)
+    ntimes = 8
+    τ = R.calc_delay(dishgrid, dish, source)
+    E(t) = sinpi(2 * source.f * (t - τ))
+    function channels_at(adc, pfb)
+        nsamples = (ntimes + ntaps - 1) * pfb.nsamples
+        adcframe = R.ADCFrame{T}([E(adc.t₀ + (sample - 1) * adc.Δt) for sample in 1:nsamples])
+        F = R.FFrame{T}(Array{Complex{T}}(undef, length(pfb.frequency_channels), ntimes))
+        return R.channelize!(F, R.PFBWorkspace{T}(pfb), pfb, adcframe).data
+    end
+    zone1 = channels_at(adc, pfb1)
+    zone2 = channels_at(adc2, pfb2)
+    @test maximum(abs, zone2 - conj(zone1)) < 1e-2 * maximum(abs, zone1)
 end
 
 @testset "fengine writes what fengine_calc computes T=$T" for T in [Float32, Float64]

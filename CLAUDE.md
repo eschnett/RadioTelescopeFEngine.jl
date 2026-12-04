@@ -14,7 +14,7 @@ how to work on the package.
 - `bin/chime_input_reorder.jl` — `(adc_id, chan_id, serial)` table copied from kotekan's
   `chime_science_run_gpu.yaml`.
 - `test/runtests.jl` — transpose; `channelize!` against a direct DFT; PFB-domain tones
-  against time-domain tones; `NoiseSource` calibration and delay sign; a noise-free `fengine`
+  against time-domain tones; `NoiseSource` calibration and delay sign; even-zone conjugation against aliased sampling; a noise-free `fengine`
   run whose file must equal `fengine_calc`'s output byte for byte (and be zstd-filtered); two
   small `fengine` smoke runs. About 2 minutes on cx67, mostly precompilation.
 - `HIRAX` — a pasted log of an old cx67 run (file sizes, timings), not code.
