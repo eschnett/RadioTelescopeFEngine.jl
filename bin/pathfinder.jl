@@ -20,6 +20,7 @@ noise = Noise{T}(sqrt(pfb_nsamples / (1 + cyga_snr)))
 # MonochromaticSource(f, A, angle_x, angle_y)
 Δf = adc_frequency / pfb_nsamples
 sources = AbstractSource{T}[
+    MonochromaticSource{T}(1024 * Δf, (1.0, 0.0), 0.0, 0.0),
     MonochromaticSource{T}(1536 * Δf, (1.0, 0.0), 0.0, 0.0),
     MonochromaticSource{T}(1792 * Δf, (1.0, 0.0), 0.0, 0.0),
     MonochromaticSource{T}(2304 * Δf, (1.0, 0.0), 0.0, 0.0),
@@ -27,6 +28,7 @@ sources = AbstractSource{T}[
     MonochromaticSource{T}(3712 * Δf, (1.0, 0.0), 0.0, 0.0),
     MonochromaticSource{T}(4736 * Δf, (1.0, 0.0), 0.0, 0.0),
     MonochromaticSource{T}(6016 * Δf, (1.0, 0.0), 0.0, 0.0),
+    MonochromaticSource{T}(7168 * Δf, (1.0, 0.0), 0.0, 0.0),
     # Cyg A-like: broadband, unpolarized, slightly off zenith
     NoiseSource{T}(sqrt(cyga_snr) .* (noise_rms(noise), noise_rms(noise)), 0.02, 0.03),
 ]
@@ -42,7 +44,7 @@ for y in 0:9, x in 0:6
 end
 
 # All CHORD channels
-frequency_channels = collect(1536:7679) # 300 MHz ... 1500 MHz
+frequency_channels = collect(768:8191) # 150 MHz ... 1600 MHz
 # Pathfinder channels for a single X-engine node
 frequency_channels = frequency_channels[begin:16:end]
 
