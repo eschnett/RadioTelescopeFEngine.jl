@@ -4,6 +4,8 @@ filename = "/scratch/eschnett/voltage_hirax.h5"
 
 T = Float64
 
+# HIRAX samples at 800 MS/s in the second Nyquist zone, as CHIME does. We simulate the sky
+# frequencies at twice that rate and let `fengine` conjugate the channels (`nyquist_zone = 2`).
 adc_frequency = 1.6e+9     # [Hz]
 pfb_nsamples = 4096
 
@@ -35,12 +37,17 @@ for y in 0:15, x in 0:15
     push!(dishes, Dish(x, y))
 end
 
+# All HIRAX channels. HIRAX's frequency ids count down, f = (2048 - id) * 390625 Hz, while here
+# f = channel * Δf.
+freq_ids_HIRAX = collect(0:1023)
+frequency_channels = 2048 .- freq_ids_HIRAX # 800 MHz ... 400.4 MHz
+
 adc = ADC{T}(0, inv(adc_frequency))
-pfb = PFB(4, pfb_nsamples, collect(1025:2048)) # 400 MHz ... 800 MHz
+pfb = PFB(4, pfb_nsamples, frequency_channels)
 
 buffersize = 16384
 ntimes = 25 * buffersize        # approx 1 sec
 
-fengine(filename, noise, sources, frb_sources, dishgrid, dishes, adc, pfb, ntimes, buffersize)
+fengine(filename, noise, sources, frb_sources, dishgrid, dishes, adc, pfb, ntimes, buffersize; freq_ids=freq_ids_HIRAX, nyquist_zone=2)
 
 # time h5repack --layout='voltage:CHUNK=4096x1x2x1024' --filter='voltage:GZIP=9' voltage_hirax.h5 voltage_hirax_compressed.h5

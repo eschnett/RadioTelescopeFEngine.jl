@@ -72,8 +72,8 @@ export MonochromaticSource
     MonochromaticSource{T}(f, A, angle_x, angle_y)
 
 A continuous-wave tone `A[polr] * sin(2π f (t - τ))` [`f` in Hz] arriving from direction
-`(angle_x, angle_y)` [rad] with geometric delay `τ`. It is added in the PFB domain, see
-`ToneResponse`.
+`(angle_x, angle_y)` [rad] with geometric delay `τ` (see `calc_delay`). It is added in the PFB
+domain, see `ToneResponse`.
 """
 struct MonochromaticSource{T} <: AbstractSource{T}
     f::T                        # [Hz]
@@ -259,8 +259,16 @@ struct Dish
     iy::Int
 end
 
+"""
+    calc_delay(dishgrid, dish, source)
+
+Geometric delay `τ = -n⋅r / c` [s] of the signal at `dish` (position `r`) relative to the grid
+origin, for a source in direction `n = (sin(angle_x), sin(angle_y), ...)`. A dish displaced
+towards the source receives the signal earlier. In the first Nyquist zone a dish's channels
+are then proportional to `exp(+2πi f n⋅r / c)`.
+"""
 function calc_delay(dishgrid::DishGrid{T}, dish::Dish, source::AbstractSource{T}) where {T<:Real}
-    return (sin(source.angle_x) * dishgrid.dx * dish.ix + sin(source.angle_y) * dishgrid.dy * dish.iy) / ustrip(T(c₀))
+    return -(sin(source.angle_x) * dishgrid.dx * dish.ix + sin(source.angle_y) * dishgrid.dy * dish.iy) / ustrip(T(c₀))
 end
 calc_delay(::DishGrid{T}, ::Dish, ::Noise{T}) where {T<:Real} = zero(T)
 
@@ -682,8 +690,10 @@ function fengine_calc(
     adc::ADC{T},
     pfb::PFB,
     time0::Int,
-    ntimes::Int,
+    ntimes::Int;
+    nyquist_zone::Int=1,
 ) where {T<:Real}
+    @assert nyquist_zone >= 1
     ndishes = length(dishes)
     npolrs = 2
     nfreqs = length(pfb.frequency_channels)
@@ -750,6 +760,8 @@ function fengine_calc(
                         iszero(source.A[polr]) && continue
                         add_noise_source!(fframe, noise_spectra[i, polr], dishgrid, dishes[dish], source, adc, pfb)
                     end
+                    # Sampling in an even Nyquist zone conjugates the signal
+                    iseven(nyquist_zone) && conj!(fframe.data)
                     quantize!(iframe, pfb, fframe)
                     data[:, :, dish, polr] .= iframe.data
                 end
@@ -794,6 +806,7 @@ export fengine
         ntimes_chunksize::Int=ntimes;
         input_reorder::Union{Nothing,Vector{Int}}=nothing,
         freq_ids::Vector{Int}=pfb.frequency_channels,
+        nyquist_zone::Int=1,
     )
 
 Run the F-Engine simulator.
@@ -811,6 +824,11 @@ Run the F-Engine simulator.
     - `ntimes_chunksize`: Simulate in chunks to reduce memory requirements; has no effect on output
     - `input_reorder`: Reorder inputs
     - `freq_ids`: Frequency ids to report in file
+    - `nyquist_zone`: Nyquist zone of the telescope's ADC. The simulation samples the sky
+      frequencies directly, i.e. in the first zone, with `pfb.frequency_channels` the sky
+      frequencies in units of channel widths. Sampling in an even zone conjugates the signal,
+      so its channels count down in frequency and carry the opposite geometric phase; the
+      output is then conjugated.
 """
 function fengine(
     filename::AbstractString,
@@ -825,6 +843,7 @@ function fengine(
     ntimes_chunksize::Int=ntimes;
     input_reorder::Union{Nothing,Vector{Int}}=nothing,
     freq_ids::Vector{Int}=pfb.frequency_channels,
+    nyquist_zone::Int=1,
 ) where {T<:Real}
     println("F-Engine simulator")
 
@@ -909,7 +928,7 @@ function fengine(
             println("Calculating chunk #$chunk/$nchunks...")
 
             t0 = time()
-            xdata = fengine_calc(noise, sources, frb_sources, dishgrid, dishes, adc, pfb, time0, ntimes_chunksize)
+            xdata = fengine_calc(noise, sources, frb_sources, dishgrid, dishes, adc, pfb, time0, ntimes_chunksize; nyquist_zone)
             t1 = time()
             calctime = t1 - t0
             total_calctime += calctime
